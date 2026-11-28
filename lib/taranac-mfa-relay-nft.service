@@ -1,0 +1,36 @@
+# taranac-mfa-relay-nft.service — the DMZ relay's limit on new connections to 443.
+#
+# Installed by mfa-relay-setup.sh, which fills in @NFT@ (the nft it found) and
+# @NFT_FILE@ (the rules it wrote, /etc/taranac/mfa-relay.nft). It loads ONE table,
+# inet taranac_mfa_relay, and removes only that table when stopped: no
+# `flush ruleset`, so Docker's rules and any firewall of this host are never touched.
+# Loading is a single transaction that replaces the table whole, so a reload while
+# phones are connecting has no gap.
+#
+# Early, like a firewall: before the network comes up and before Docker starts the
+# relay, so 443 is never open without the limit.
+#
+# nftables.service, where it is enabled, loads /etc/nftables.conf — which on Debian
+# and Ubuntu begins with `flush ruleset` and deletes this table with everyone else's.
+# So this unit loads after it and again on its reload; a stop + start of it is
+# covered by the drop-in nftables.service.d/taranac-mfa-relay.conf (ExecStartPost).
+# This unit stays for the hosts where nftables.service is not enabled at all.
+[Unit]
+Description=Taranac MFA relay: limit on new connections to 443 (nftables table inet taranac_mfa_relay)
+DefaultDependencies=no
+Wants=network-pre.target
+After=nftables.service
+Before=network-pre.target docker.service shutdown.target
+Conflicts=shutdown.target
+ReloadPropagatedFrom=nftables.service
+ConditionPathExists=@NFT_FILE@
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=@NFT@ -f @NFT_FILE@
+ExecReload=@NFT@ -f @NFT_FILE@
+ExecStop=-@NFT@ delete table inet taranac_mfa_relay
+
+[Install]
+WantedBy=sysinit.target
