@@ -1,0 +1,73 @@
+# docker-compose.mfa-relay.yml — the DMZ relay of the MFA provider Web App
+#
+# An L4 pass-through on a DMZ host: phones open the app on TARANAC_MFA_APP_DOMAIN,
+# the name resolves to this host, and their TLS goes through untouched — by the name
+# in its ClientHello — to the core's relay port (8447) with `proxy_protocol`. The core
+# terminates TLS and serves the app; this host holds no certificate, no key, no
+# database and no HTTP parser. Anything that does not name the phones' host is closed.
+#
+# It is the edge image in the role mfa-relay (EDGE_ROLE): the same image, release and
+# CVE fixes as the core's edge. The core trusts it by its address: list that address in
+# the core's TARANAC_MFA_APP_RELAYS (every node, HA) — the core's edge refuses anyone
+# else on that port and names the address it saw in its log.
+#
+#   sudo ./mfa-relay-setup.sh       # asks two things, checks the host, the image and the
+#                                   # path to the core, writes .env, adds the host's limit on
+#                                   # new connections to 443 (nftables) and starts this
+# or by hand (then without that limit):
+#   cp .env.mfa-relay.example .env           # then set the values marked EDIT
+#   docker compose --env-file .env -f docker-compose.mfa-relay.yml up -d
+#
+# Firewall: internet → this host TCP 443 (IPv4 and IPv6); this host → the core node
+# TCP 8447 (TARANAC_MFA_APP_RELAY_PORT there).
+name: taranac-mfa-relay
+
+services:
+  mfa-relay:
+    container_name: taranac-mfa-relay
+    image: ${IMAGE_PREFIX:-ghcr.io/taranaclabs/taranac}/edge:${TARANAC_VERSION:?set TARANAC_VERSION in .env — the core's release}
+    env_file:
+      - ./.env
+    environment:
+      EDGE_ROLE: mfa-relay
+    # The host's own network: under a bridge, Docker's userland proxy hands nginx the
+    # gateway's address in place of an IPv6 phone's (docs/decisions/ipv6-client-address.md),
+    # and the PROXY header would carry that to the core. One process, no compose peers to
+    # resolve — the namespace buys nothing here. No `ports:`: ignored under host networking.
+    network_mode: host
+    # It is the DMZ: a break-in must not find a writable image or a capability to keep.
+    # nginx renders its configuration into /run; /var/cache/nginx is nginx's own.
+    read_only: true
+    tmpfs:
+      - /run:size=8m
+      - /var/cache/nginx:size=8m
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE   # 443
+      - SETUID             # the master starts the workers as nginx
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    # A relayed connection holds two descriptors; nginx's worker_rlimit_nofile
+    # (MFA_RELAY_WORKER_RLIMIT_NOFILE, 16384) is lowered to this when above it.
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    restart: unless-stopped
+    # Local: is this relay's nginx taking connections on 443. Never the core's state —
+    # an unreachable core is not fixed by restarting this. The same check says the
+    # relay's release to the core (its hello) and keeps the outcome in
+    # `docker inspect taranac-mfa-relay` (State.Health.Log) and in the container's log.
+    healthcheck:
+      test: ["CMD", "mfa-relay-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"

@@ -1,0 +1,22 @@
+# Taranac 1.4.1 — the images this release runs, by content digest.
+# Checked by ./taranac update after the pull and before anything is pinned or restarted.
+# ${IMAGE_PREFIX} is literal: the digest is the same in every registry the images are
+# copied to with a digest-preserving tool. Third-party images are pinned to these digests
+# in the bundle's compose files.
+${IMAGE_PREFIX}/api:1.4.1@sha256:767de2b33ecaddb5d3aac98f19ae8a5f1bb3b7bed6fe07823fd465d87c30fe42
+${IMAGE_PREFIX}/frontend:1.4.1@sha256:f8f511708a7f36287ec8fa7f92214dd0eb166a9db8d64139f8c21930f88c5d6f
+${IMAGE_PREFIX}/edge:1.4.1@sha256:de6442e4c9dadf0320d27957ab7ecf6a22b4b89f8f9624d2c78a5524dc054220
+${IMAGE_PREFIX}/mfa:1.4.1@sha256:c8253708242bbde1dc11d57071506b6bd8fce1274d28fba860f75882c7a82826
+${IMAGE_PREFIX}/tacacs:1.4.1@sha256:3f803b8722cccd6446ba533bdcd98fb55010a07369ac6242428712ed36ef0acd
+${IMAGE_PREFIX}/radius:1.4.1@sha256:8c96b3428d300382fbf5ff02e4455526da1f610ebfdc22f021112c4404796c7f
+${IMAGE_PREFIX}/nac:1.4.1@sha256:c27ed337f33e4643d59231b3dcbdc2e58b2c834a9f5a092feab07fffb764eb7e
+${IMAGE_PREFIX}/captive-portal:1.4.1@sha256:b3d20fbd96f0f8daf3d3004f94632228d9a8bc81d4875056b82434a844474213
+${IMAGE_PREFIX}/renderer:1.4.1@sha256:446cf472c65d06d122740cc68caa206629fd91f647cd9408b58f06fea093bfe4
+${IMAGE_PREFIX}/winbind:1.4.1@sha256:93bc6cf08f2e21f9fd04111a9a0f7cdd3c42e8e419a2fd38a032dd7f872c0654
+${IMAGE_PREFIX}/est-gateway:1.4.1@sha256:3a6c84300293abd268a51cba482c398a66f97693ee1469b2535d68a504c58546
+${IMAGE_PREFIX}/postgres-ha:1.4.1@sha256:ea80cbbf3eab73034146e941c5bdaaac58c345d1fc5c8eed352b1619ff643409
+${IMAGE_PREFIX}/etcd-agent:1.4.1@sha256:3efa510564388f180de56e6af90cd124b8b11cf61898bd0d25633cf14fad5e68
+${IMAGE_PREFIX}/collector:1.4.1@sha256:22a885e6650eb18da4ec2a3c05c736856c5ebd8964f141854abb003ea6ec812f
+docker:27.5.1-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c
+postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+quay.io/coreos/etcd:v3.5.17@sha256:a055da833a7c013b836ed0822e8ec1f99b059658be255ad8d0fcd31b635ae3d6
