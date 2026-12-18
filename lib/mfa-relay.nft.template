@@ -1,0 +1,56 @@
+# /etc/taranac/mfa-relay.nft — the DMZ relay's limit on new connections to 443.
+#
+# Written by mfa-relay-setup.sh from mfa-relay.nft.template and the relay's .env
+# (MFA_RELAY_NFT_*); loaded by taranac-mfa-relay-nft.service. Edit the .env, not this
+# file, then:  sudo ./mfa-relay-setup.sh --firewall
+#
+# Why on the host: nginx's `stream` has no rate limit of its own, and the expensive half
+# of a flood — the TLS handshake — is done by the CORE, which the relay passes every
+# ClientHello naming the phones' host to. Two limits, both on NEW connections only:
+#   · per client — an IPv4 address, or an IPv6 /64 (a phone's network hands it a whole
+#     /64, so one attacker holds millions of addresses in it): @RATE@/s, burst @BURST@;
+#   · in all — @TOTAL_RATE@/s, burst @TOTAL_BURST@: what holds when the flood comes from
+#     more addresses than the per-client sets can hold (@SET_SIZE@ each, forgotten after
+#     @SET_TIMEOUT@s quiet). Under such a flood the phones' sign-ins fail; the core and its
+#     console do not.
+#
+# Its own table, and nothing else: no `flush ruleset`, so Docker's rules and any
+# firewall of this host are left exactly as they are. A drop in any base chain is
+# final, so this table needs no priority over theirs; it accepts everything else.
+# The relay runs on the host network (docker-compose.mfa-relay.yml), so its 443 is
+# plain INPUT — no DNAT, no FORWARD.
+#
+# The first two lines make loading this file one transaction that replaces the table
+# whole, whether or not it is there already.
+table inet taranac_mfa_relay
+delete table inet taranac_mfa_relay
+
+table inet taranac_mfa_relay {
+    set per_client_v4 {
+        type ipv4_addr
+        size @SET_SIZE@
+        flags dynamic,timeout
+        timeout @SET_TIMEOUT@s
+    }
+    set per_client_v6 {
+        type ipv6_addr
+        size @SET_SIZE@
+        flags dynamic,timeout
+        timeout @SET_TIMEOUT@s
+    }
+
+    chain input {
+        type filter hook input priority filter; policy accept;
+        # This host to itself: the relay's healthcheck and its hello, the setup's check
+        # of the path — never counted with a flood. (accept ends this table's say only;
+        # any other table's chains on this hook still decide.)
+        iif "lo" accept
+        tcp dport 443 ct state new jump new_443
+    }
+
+    chain new_443 {
+        update @per_client_v4 { ip saddr limit rate over @RATE@/second burst @BURST@ packets } counter drop comment "per client"
+        update @per_client_v6 { ip6 saddr & ffff:ffff:ffff:ffff:: limit rate over @RATE@/second burst @BURST@ packets } counter drop comment "per client"
+        limit rate over @TOTAL_RATE@/second burst @TOTAL_BURST@ packets counter drop comment "in all"
+    }
+}
